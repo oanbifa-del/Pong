@@ -1,20 +1,23 @@
+
 #ifndef AUDIO_H
 #define AUDIO_H
 
 #include <SDL2/SDL_mixer.h>
+#include <stdbool.h>
 
-void initAudio();
+void initAudio(void);
+void stopPongMusic(void);
 
-void playIntroSound();
+void setSoundEffectsEnabled(bool enabled);
+void setMusicEnabled(bool enabled);
 
-void playPaddle1Sound();
-void playPaddle2Sound();
-void playWallSound();
+void playPaddle1Sound(void);
+void playPaddle2Sound(void);
+void playWallSound(void);
+void playPongMusic(void);
+void playScore1Sound(void);
+void playScore2Sound(void);
 
-void playPongMusic();
-void playScore1Sound();
-void playScore2Sound();
-
-void closeAudio();
+void closeAudio(void);
 
 #endif

@@ -70,7 +70,7 @@ sudo apt install libsdl2-dev libsdl2-ttf-dev libsdl2-gfx-dev
 Compile o projeto:
 
 ```bash
-gcc main.c intro.c audio.c menu.c -o pong -lSDL2 -lSDL2_ttf -lSDL2_mixer -lSDL2_image -lSDL2_gfx
+gcc main.c intro.c menu.c controle.c audio.c vitoria.c -o pong $(sdl2-config --cflags --libs) -lSDL2_ttf -lSDL2_gfx -lSDL2_image -lSDL2_mixer $(pkg-config --cflags --libs libavformat libavcodec libavutil libswscale libswresample)
 ```
 
 Execute:

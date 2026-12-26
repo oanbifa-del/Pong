@@ -7,7 +7,7 @@ O objetivo deste projeto é aplicar conceitos fundamentais de desenvolvimento de
 # Telas Principais
 
 ![Demonstração do Jogo](assets/demo/demo.gif)
-<img src="assets/demo/intro.png" width="360">
+<img src="assets/demo/intro2.png" width="360">
 <img src="assets/demo/prepara.png" width="360">
 <img src="assets/demo/jogo.png" width="360">
 

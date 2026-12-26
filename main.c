@@ -14,7 +14,6 @@
 // Configurações da janela
 #include "config.h"
 
-// Velocidade da bola
 int ballVelX, ballVelY;
 // Velocidade da raquete
 int paddle1Velocity = 0;
@@ -57,11 +56,15 @@ void updateGame(SDL_Rect *ball,
     ball->y += ballVelY;
 
     // Rebote/colisão nas linhas verdes da arena
-    if (ball->y <= PLAYFIELD_MARGIN_TOP + 10 ||
-        ball->y + ball->h >= SCREEN_HEIGHT - PLAYFIELD_MARGIN_BOTTOM - 3)
+    if (ball->y <= PLAYFIELD_MARGIN_TOP + 10)
     {
+        ballVelY = abs(ballVelY);    // sempre para baixo
         playWallSound();
-        ballVelY = -ballVelY;
+    }
+    else if (ball->y + ball->h >= SCREEN_HEIGHT - PLAYFIELD_MARGIN_BOTTOM - 3)
+    {
+        ballVelY = -abs(ballVelY);   // sempre para cima
+        playWallSound();
     }
 
     float multiplicadorVelocidade = 1.0f;
@@ -75,7 +78,8 @@ void updateGame(SDL_Rect *ball,
     if (SDL_HasIntersection(ball, paddle1))
     {
         playPaddle1Sound();
-        ballVelX = -ballVelX;
+        ballVelX = abs(ballVelX);    // raquete esquerda: vai para a direita
+        
 
         if (paddle1Velocity != 0)
             ballVelX *= multiplicadorVelocidade;
@@ -85,10 +89,10 @@ void updateGame(SDL_Rect *ball,
 
     SDL_Rect paddle2Colisao = *paddle2;
     paddle2Colisao.x -= 9;
-    if (SDL_HasIntersection(ball, paddle2))
+    if (SDL_HasIntersection(ball, &paddle2Colisao))
     {
         playPaddle2Sound();
-        ballVelX = -ballVelX;
+        ballVelX = -abs(ballVelX);   // raquete direita: vai para a esquerda
 
         if (paddle2Velocity != 0)
             ballVelX *= multiplicadorVelocidade; // altera a velocidade caso a requete esteja se movendo
@@ -197,58 +201,69 @@ int updateScore(SDL_Rect *ball, int *score1, int *score2)
     return 0;
 }
 
-// Renderiza o placar no topo da tela
+// Renderiza o PLACAR no Topo da Tela
+
+// Renderiza o placar como um painel de LEDs
+#define LED_X 7   // largura de cada célula
+#define LED_Y 5   // altura de cada célula
+
+// Cada número é uma matriz 5x7 (1 bit por LED)
+static const Uint8 DIGITOS[10][7] = {
+    {0x0E,0x11,0x13,0x15,0x19,0x11,0x0E}, {0x04,0x0C,0x04,0x04,0x04,0x04,0x0E},
+    {0x0E,0x11,0x01,0x02,0x04,0x08,0x1F}, {0x1F,0x02,0x04,0x02,0x01,0x11,0x0E},
+    {0x02,0x06,0x0A,0x12,0x1F,0x02,0x02}, {0x1F,0x10,0x1E,0x01,0x01,0x11,0x0E},
+    {0x06,0x08,0x10,0x1E,0x11,0x11,0x0E}, {0x1F,0x01,0x02,0x04,0x08,0x08,0x08},
+    {0x0E,0x11,0x11,0x0E,0x11,0x11,0x0E}, {0x0E,0x11,0x11,0x0F,0x01,0x02,0x0C}};
+
+static void acenderLed(SDL_Renderer *r, int x, int y, SDL_Color c)
+{
+    filledEllipseRGBA(r, x, y, LED_X,       LED_Y,       c.r, c.g, c.b, 25);
+    filledEllipseRGBA(r, x, y, LED_X * 0.7, LED_Y * 0.7, c.r, c.g, c.b, 60);
+    filledEllipseRGBA(r, x, y, LED_X * 0.4, LED_Y * 0.4, c.r, c.g, c.b, 255);
+}
+
+static void desenharDigito(SDL_Renderer *r, int n, int x, int y, SDL_Color c)
+{
+    for (int lin = 0; lin < 7; lin++)
+        for (int col = 0; col < 5; col++)
+            if (DIGITOS[n][lin] & (0x10 >> col))
+                acenderLed(r, x + col * LED_X, y + lin * LED_Y, c);
+}
+
+// Renderiza o placar como um painel de LEDs
 void renderScore(SDL_Renderer *renderer, int score1, int score2)
 {
-    TTF_Font *font = TTF_OpenFont(
-        "assets/fonts/Orbitron-Bold.ttf",
-        60);
+    const int colunas = 29, linhas = 9;
+    SDL_Rect painel = {SCREEN_WIDTH / 2 - colunas * LED_X / 2, 14,
+                       colunas * LED_X, linhas * LED_Y};
 
-    if (!font)
-    {
-        printf("Erro ao carregar fonte do placar: %s\n", TTF_GetError());
-        return;
-    }
+    SDL_SetRenderDrawColor(renderer, 10, 10, 15, 255);
+    SDL_RenderFillRect(renderer, &painel);
 
-    char textoPlacar[20];
+    // centro da primeira célula
+    int x0 = painel.x + LED_X / 2, y0 = painel.y + LED_Y / 2;
 
-    // Junta os dois valores em uma string
-    sprintf(textoPlacar, "%d    :    %d", score1, score2);
+    // LEDs apagados (quadriculado)
+    for (int lin = 0; lin < linhas; lin++)
+        for (int col = 0; col < colunas; col++)
+            filledEllipseRGBA(renderer, x0 + col * LED_X, y0 + lin * LED_Y,
+                              LED_X * 0.35, LED_Y * 0.35, 45, 45, 55, 255);
 
-    SDL_Color cor = {220, 160, 80, 255};
+    SDL_Color azul = {0, 180, 255, 255};
+    SDL_Color vermelho = {255, 40, 60, 255};
+    SDL_Color laranja = {255, 145, 0, 255};
+    int y = y0 + LED_Y;
 
-    SDL_Surface *surface =
-        TTF_RenderText_Blended(
-            font,
-            textoPlacar,
-            cor);
+    desenharDigito(renderer, score1 / 10 % 10, x0 + 1 * LED_X, y, laranja);
+    desenharDigito(renderer, score1 % 10, x0 + 7 * LED_X, y, laranja);
+    desenharDigito(renderer, score2 / 10 % 10, x0 + 17 * LED_X, y, laranja);
+    desenharDigito(renderer, score2 % 10, x0 + 23 * LED_X, y, laranja);
 
-    SDL_Texture *texture =
-        SDL_CreateTextureFromSurface(
-            renderer,
-            surface);
-
-    SDL_Rect destino;
-
-    destino.w = surface->w;
-    destino.h = surface->h;
-
-    // Centraliza horizontalmente
-    destino.x = SCREEN_WIDTH / 2 - destino.w / 2;
-
-    // Posição vertical do placar
-    destino.y = 70;
-
-    SDL_RenderCopy(
-        renderer,
-        texture,
-        NULL,
-        &destino);
-
-    SDL_DestroyTexture(texture);
-    SDL_FreeSurface(surface);
-    TTF_CloseFont(font);
+    // Dois pontos centrais
+    acenderLed(renderer, x0 + 14 * LED_X, y + 2 * LED_Y, laranja);
+    acenderLed(renderer, x0 + 14 * LED_X, y + 4 * LED_Y, laranja);
 }
+
 // ---------------------------------------
 // Renderiza as raquetes azul e vermelha.
 void renderPaddle(SDL_Renderer *renderer, SDL_Rect *paddle)
@@ -574,16 +589,20 @@ int main()
     }
 
     // Liberação dos recursos
-    SDL_DestroyRenderer(renderer);
+    if (telaVitoria.ativo)          // caso saia durante o vídeo
+        encerrarVitoria(&telaVitoria);
+
     SDL_DestroyTexture(texturaBola);
     SDL_DestroyTexture(texturaMoldura);
     SDL_DestroyTexture(texturaRaquete);
     SDL_DestroyTexture(texturaRaquete2);
+    SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
+
+    fecharControles();
     closeAudio();
+    TTF_Quit();
     IMG_Quit();
     SDL_Quit();
-    fecharControles();
-    TTF_Quit();
     return 0;
 }
